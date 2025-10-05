@@ -1,0 +1,53 @@
+services:
+  api-gateway:
+    image: node:20-alpine
+    working_dir: /app
+    environment:
+      NODE_ENV: development
+      RMQ_URL: amqp://user:pass@rabbitmq:5672
+      PORT: "3000"
+      TS_NODE_TRANSPILE_ONLY: "1"
+    command: sh -c "npm ci && npx nest start api-gateway --watch --preserveWatchOutput"
+    volumes:
+      - ./:/app
+      # Чтобы не затирать node_modules bind-монтом:
+      - api_gateway_node_modules:/app/node_modules
+      - api_gateway_dist:/app/dist
+    ports:
+      - "3000:3000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  auth-service:
+    image: node:20-alpine
+    working_dir: /app
+    environment:
+      NODE_ENV: development
+      RMQ_URL: amqp://user:pass@rabbitmq:5672
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: otheruser
+      DB_PASS: otherpass
+      DB_NAME: otherdb
+      TS_NODE_TRANSPILE_ONLY: "1"
+    command: sh -c "npm ci && npx nest start auth-service --watch --preserveWatchOutput"
+    volumes:
+      - ./:/app
+      - auth_service_node_modules:/app/node_modules
+      - auth_service_dist:/app/dist
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  api_gateway_node_modules:
+  api_gateway_dist:
+  auth_service_node_modules:
+  auth_service_dist:

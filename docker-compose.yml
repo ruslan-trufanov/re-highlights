@@ -1,0 +1,67 @@
+# убери строку version:, она всё равно игнорируется новым compose
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: pass
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: postgres-other
+    environment:
+      POSTGRES_USER: otheruser
+      POSTGRES_PASSWORD: otherpass
+      POSTGRES_DB: otherdb
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U otheruser -d otherdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+    environment:
+      RMQ_URL: amqp://user:pass@rabbitmq:5672
+      PORT: "3000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: apps/auth-service/Dockerfile
+    environment:
+      RMQ_URL: amqp://user:pass@rabbitmq:5672
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: otheruser
+      DB_PASS: otherpass
+      DB_NAME: otherdb
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
