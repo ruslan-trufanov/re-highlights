@@ -1,5 +1,3 @@
-# убери строку version:, она всё равно игнорируется новым compose
-
 services:
   rabbitmq:
     image: rabbitmq:3.13-management
